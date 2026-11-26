@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section class="card narrow center">
+  <h1 class="error-code">{{ status_code }}</h1>
+  <p>{{ message }}</p>
+  <a class="btn primary" href="/">Back to home</a>
+</section>
+{% endblock %}

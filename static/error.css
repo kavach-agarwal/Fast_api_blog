@@ -1,0 +1,70 @@
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&display=swap");
+
+[data-bs-theme="dark"] {
+  --home-page: #1a1a1a;
+  --home-card: #262626;
+  --home-line: #3a3a3a;
+  --home-muted: #a3a3a3;
+}
+[data-bs-theme="light"] {
+  --home-page: #f1f3f5;
+  --home-card: #ffffff;
+  --home-line: #dee2e6;
+  --home-muted: #6c757d;
+}
+
+body {
+  background-color: var(--home-page);
+}
+
+.error-page {
+  font-family: "Montserrat", system-ui, sans-serif;
+  display: flex;
+  justify-content: center;
+  padding: 3rem 0;
+}
+.error-card {
+  width: 100%;
+  max-width: 520px;
+  background: var(--home-card);
+  border: 1px solid var(--home-line);
+  border-radius: 0.75rem;
+  padding: 2.5rem 2rem;
+  text-align: center;
+}
+.error-code {
+  font-size: 5rem;
+  font-weight: 600;
+  line-height: 1;
+  color: #4a7196;
+}
+.error-title {
+  font-size: 1.6rem;
+  font-weight: 500;
+  margin: 0.75rem 0 0.5rem;
+}
+.error-message {
+  color: var(--home-muted);
+  overflow-wrap: anywhere;
+  margin-bottom: 1.5rem;
+}
+.error-home {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  border: 1px solid var(--home-line);
+  border-radius: 0.5rem;
+  color: var(--bs-link-color);
+  text-decoration: none;
+}
+.error-home:hover {
+  background: rgba(127, 127, 127, 0.12);
+}
+
+@media (max-width: 575.98px) {
+  .error-code {
+    font-size: 3.5rem;
+  }
+  .error-title {
+    font-size: 1.3rem;
+  }
+}

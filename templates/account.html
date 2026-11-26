@@ -1,0 +1,43 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section class="card profile-head">
+  <img id="acc-avatar" class="avatar avatar-lg" src="/static/profile_pics/default.jpg" alt="">
+  <div>
+    <h1 id="acc-username">Account</h1>
+    <p id="acc-email" class="muted"></p>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Profile picture</h2>
+  <input id="picture-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
+  <div class="actions">
+    <button id="upload-btn" class="btn primary" type="button">Upload</button>
+    <button id="remove-picture-btn" class="btn" type="button">Remove picture</button>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Account details</h2>
+  <form id="profile-form" novalidate>
+    <label for="input-username">Username</label>
+    <input id="input-username" type="text" maxlength="50" required>
+    <label for="input-email">Email</label>
+    <input id="input-email" type="email" maxlength="120" required>
+    <button class="btn primary" type="submit">Save changes</button>
+  </form>
+</section>
+
+<section class="card danger-zone">
+  <h2>Delete account</h2>
+  <p class="muted">This deletes your account and all your posts. It cannot be undone.</p>
+  <button id="delete-account-btn" class="btn danger" type="button">Delete my account</button>
+</section>
+
+<p id="account-error" class="error" hidden></p>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/account.js') }}"></script>
+{% endblock %}

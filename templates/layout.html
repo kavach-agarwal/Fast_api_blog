@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | FastAPI Blog</title>
+  <script>
+    // Saved theme paint se pehle lagao, taaki flash na ho
+    (function () {
+      try {
+        var t = localStorage.getItem("blog_theme");
+        if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <div class="nav-left">
+        <a class="brand" href="/">FastAPI Blog</a>
+        <a class="nav-home" href="/">Home</a>
+      </div>
+      <div class="nav-right">
+        <span id="nav-guest" class="nav-guest" hidden>
+          <a class="btn-nav" href="/login">Login</a>
+          <a class="btn-nav solid" href="/register">Register</a>
+        </span>
+        <span id="nav-user" class="nav-user" hidden>
+          <a href="/account" class="nav-account">
+            <img id="nav-avatar" class="avatar avatar-sm" src="/static/profile_pics/default.jpg" alt="">
+            <span id="nav-name"></span>
+          </a>
+          <button id="logout-btn" class="btn-nav" type="button">Logout</button>
+        </span>
+        <select id="theme-select" class="theme-select" aria-label="Theme">
+          <option value="auto">Auto</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <div class="container layout-grid">
+    <main>
+      {% block content %}{% endblock %}
+    </main>
+    <aside class="sidebar">
+      <section class="card">
+        <h2>Our Sidebar</h2>
+        <p class="muted">You can put any information here you'd like.</p>
+        <ul class="side-list">
+          <li><a href="/">Latest Posts</a></li>
+          <li><a href="/account">My Account</a></li>
+        </ul>
+      </section>
+    </aside>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="{{ url_for('static', path='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+  <script>
+    (function () {
+      var select = document.getElementById("theme-select");
+      var saved = "auto";
+      try { saved = localStorage.getItem("blog_theme") || "auto"; } catch (e) {}
+      select.value = saved;
+      select.addEventListener("change", function () {
+        var value = select.value;
+        try { localStorage.setItem("blog_theme", value); } catch (e) {}
+        if (value === "auto") document.documentElement.removeAttribute("data-theme");
+        else document.documentElement.setAttribute("data-theme", value);
+      });
+    })();
+  </script>
+</body>
+</html>

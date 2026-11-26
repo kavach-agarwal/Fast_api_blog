@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section id="new-post" class="card" hidden>
+  <h2>New post</h2>
+  <form id="new-post-form" novalidate>
+    <label for="np-title">Title</label>
+    <input id="np-title" type="text" maxlength="100" required>
+    <label for="np-content">Content</label>
+    <textarea id="np-content" rows="5" required></textarea>
+    <p id="new-post-error" class="error" hidden></p>
+    <button class="btn primary" type="submit">Publish</button>
+  </form>
+</section>
+
+<section id="feed" data-endpoint="/api/posts">
+  <div id="feed-list"></div>
+  <p id="feed-status" class="muted center"></p>
+  <div class="center"><button id="load-more" class="btn" type="button" hidden>Load more</button></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/feed.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section class="card profile-head">
+  <img class="avatar avatar-lg" src="{{ user.image_path }}" alt="">
+  <div>
+    <h1>{{ user.username }}</h1>
+    <p class="muted">Posts by this author</p>
+  </div>
+</section>
+
+<section id="feed" data-endpoint="/api/users/{{ user.id }}/posts">
+  <div id="feed-list"></div>
+  <p id="feed-status" class="muted center"></p>
+  <div class="center"><button id="load-more" class="btn" type="button" hidden>Load more</button></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/feed.js') }}"></script>
+{% endblock %}

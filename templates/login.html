@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section class="card narrow">
+  <h1>Login</h1>
+  <p id="form-notice" class="notice" hidden>Account created. Please log in.</p>
+  <form id="login-form" novalidate>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <p id="form-error" class="error" hidden></p>
+    <button class="btn primary block" type="submit">Login</button>
+  </form>
+  <p class="muted center"><a href="/forgot-password">Forgot password?</a></p>
+  <p class="muted center">No account? <a href="/register">Register</a></p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/auth.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<article class="card" id="post" data-post-id="{{ post.id }}" data-author-id="{{ post.user_id }}">
+  <div class="post-meta">
+    <a href="/users/{{ post.author.id }}/posts"><img class="avatar avatar-sm" src="{{ post.author.image_path }}" alt=""></a>
+    <a class="author" href="/users/{{ post.author.id }}/posts">{{ post.author.username }}</a>
+    <span class="muted">·</span>
+    <time class="muted" datetime="{{ post.date_posted.isoformat() }}">{{ post.date_posted.strftime('%B %d, %Y') }}</time>
+  </div>
+
+  <div id="view-mode">
+    <h1 id="post-title">{{ post.title }}</h1>
+    <div id="post-content" class="post-content">{{ post.content }}</div>
+    <div id="owner-actions" class="actions" hidden>
+      <button id="edit-btn" class="btn" type="button">Edit</button>
+      <button id="delete-btn" class="btn danger" type="button">Delete</button>
+    </div>
+  </div>
+
+  <form id="edit-form" hidden novalidate>
+    <label for="edit-title">Title</label>
+    <input id="edit-title" type="text" maxlength="100" required>
+    <label for="edit-content">Content</label>
+    <textarea id="edit-content" rows="8" required></textarea>
+    <div class="actions">
+      <button class="btn primary" type="submit">Save</button>
+      <button id="cancel-edit" class="btn ghost" type="button">Cancel</button>
+    </div>
+  </form>
+
+  <p id="post-error" class="error" hidden></p>
+</article>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', path='js/post.js') }}"></script>
+{% endblock %}

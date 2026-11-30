@@ -2,12 +2,20 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
-
 from config import settings
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -15,6 +23,7 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     email: Mapped[str] = mapped_column(String(120), unique=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(200), nullable=False)
+
     image_file: Mapped[str | None] = mapped_column(
         String(200),
         nullable=True,
@@ -25,12 +34,33 @@ class User(Base):
         back_populates="author",
         cascade="all, delete-orphan",
     )
-  
+
+    following: Mapped[list[Follow]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        foreign_keys="Follow.follower_id",
+    )
+
+    followers: Mapped[list[Follow]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        foreign_keys="Follow.followed_id",
+    )
+
     @property
     def image_path(self) -> str:
         if self.image_file:
-            return f"https://{settings.s3_bucket_name}.s3.{settings.s3_region}.amazonaws.com/profile_pics/{self.image_file}"
-        return "https://{settings.s3_bucket_name}.s3.{settings.s3_region}.amazonaws.com/profile_pics/default.jpg"
+            return (
+                f"https://{settings.s3_bucket_name}.s3."
+                f"{settings.s3_region}.amazonaws.com/"
+                f"profile_pics/{self.image_file}"
+            )
+
+        return (
+            f"https://{settings.s3_bucket_name}.s3."
+            f"{settings.s3_region}.amazonaws.com/"
+            "profile_pics/default.jpg"
+        )
 
 
 class Post(Base):
@@ -39,15 +69,50 @@ class Post(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     title: Mapped[str] = mapped_column(String(100), nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+
     user_id: Mapped[int] = mapped_column(
         ForeignKey("users.id"),
         nullable=False,
         index=True,
     )
+
     date_posted: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),
     )
-    likes:Mapped[int]=mapped_column(Integer, default=0 , server_default="0")
+
+    likes: Mapped[int] = mapped_column(
+        Integer,
+        default=0,
+        server_default="0",
+    )
 
     author: Mapped[User] = relationship(back_populates="posts")
+
+
+class Follow(Base):
+    __tablename__ = "follows"
+
+    follower_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+
+    followed_id: Mapped[int] = mapped_column(
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+    
+        ),
+        primary_key=True,
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "follower_id <> followed_id",
+            name="check_no_self_follow",
+        ),
+    )

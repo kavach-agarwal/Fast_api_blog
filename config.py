@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     s3_access_key_id: SecretStr | None = None
     s3_secret_access_key: SecretStr | None = None
     s3_endpoint_url: str | None = None
-
+    sqs_queue_url:str|None=None
 
     frontend_url: str = "http://localhost:8000"
 

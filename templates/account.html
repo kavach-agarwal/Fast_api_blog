@@ -12,10 +12,11 @@
 <section class="card">
   <h2>Profile picture</h2>
   <input id="picture-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
-  <div class="actions">
-    <button id="upload-btn" class="btn primary" type="button">Upload</button>
+  <div class="actions" style="margin-top:0">
+    <button id="upload-btn" class="btn primary" type="button" disabled>Upload picture</button>
     <button id="remove-picture-btn" class="btn" type="button">Remove picture</button>
   </div>
+  <p id="picture-error" class="form-error" hidden></p>
 </section>
 
 <section class="card">
@@ -25,17 +26,17 @@
     <input id="input-username" type="text" maxlength="50" required>
     <label for="input-email">Email</label>
     <input id="input-email" type="email" maxlength="120" required>
+    <p id="profile-error" class="form-error" hidden></p>
     <button class="btn primary" type="submit">Save changes</button>
   </form>
 </section>
 
 <section class="card danger-zone">
   <h2>Delete account</h2>
-  <p class="muted">This deletes your account and all your posts. It cannot be undone.</p>
+  <p class="muted">This permanently deletes your account and all your posts.</p>
   <button id="delete-account-btn" class="btn danger" type="button">Delete my account</button>
+  <p id="delete-error" class="form-error" hidden></p>
 </section>
-
-<p id="account-error" class="error" hidden></p>
 {% endblock %}
 
 {% block scripts %}

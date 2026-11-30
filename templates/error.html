@@ -1,9 +1,11 @@
 {% extends "layout.html" %}
 
 {% block content %}
+{% set titles = {400: "Bad request", 401: "Log in required", 403: "Access denied", 404: "Page not found", 422: "Invalid request", 500: "Server error"} %}
 <section class="card narrow center">
-  <h1 class="error-code">{{ status_code }}</h1>
-  <p>{{ message }}</p>
+  <p class="error-code">{{ status_code }}</p>
+  <h1>{{ titles.get(status_code, "Something went wrong") }}</h1>
+  <p class="muted">{{ message }}</p>
   <a class="btn primary" href="/">Back to home</a>
 </section>
 {% endblock %}

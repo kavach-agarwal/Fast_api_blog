@@ -1,5 +1,5 @@
 from typing import Annotated
-
+from sqs_utils import notify_followers
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -74,13 +74,12 @@ async def get_posts(
     }
 
 
-@router.post(
-    "",
-    response_model=PostResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_post(post: PostCreate, current_user :CurrentUser, db: Annotated[AsyncSession, Depends(get_db)]):
-
+@router.post("", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
+async def create_post(
+    post: PostCreate,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
     new_post = models.Post(
         title=post.title,
         content=post.content,
@@ -88,12 +87,27 @@ async def create_post(post: PostCreate, current_user :CurrentUser, db: Annotated
     )
     db.add(new_post)
     await db.commit()
-    await db.refresh(new_post, attribute_names=["author"])
-    return new_post
+    await db.refresh(new_post)               # saare columns
+    await db.refresh(new_post, ["author"])   # author relationship
+    post_id = new_post.id
 
+    try:
+        await notify_followers(db, new_post, current_user)
+    except Exception:
+        # post commit ho chuki hai, sirf session saaf karo
+        await db.rollback()
+        result = await db.execute(
+            select(models.Post)
+            .options(selectinload(models.Post.author))
+            .where(models.Post.id == post_id),
+        )
+        new_post = result.scalars().one()
+
+    return new_post
 
 @router.get("/{post_id}", response_model=PostResponse)
 async def get_post(post_id: int, db: Annotated[AsyncSession, Depends(get_db)]):
+    
     result = await db.execute(
         select(models.Post)
         .options(selectinload(models.Post.author))

@@ -2,17 +2,17 @@
 
 {% block content %}
 <section class="card narrow">
-  <h1>Login</h1>
-  <p id="form-notice" class="notice" hidden>Account created. Please log in.</p>
+  <h1>Log in</h1>
+  <p id="form-notice" class="notice" hidden>Account created. Log in to continue.</p>
   <form id="login-form" novalidate>
     <label for="email">Email</label>
     <input id="email" type="email" autocomplete="email" required>
     <label for="password">Password</label>
     <input id="password" type="password" autocomplete="current-password" required>
-    <p id="form-error" class="error" hidden></p>
-    <button class="btn primary block" type="submit">Login</button>
+    <p id="form-error" class="form-error" hidden></p>
+    <button id="submit-btn" class="btn primary block" type="submit">Log in</button>
   </form>
-  <p class="muted center"><a href="/forgot-password">Forgot password?</a></p>
+  <p class="muted center" style="margin-top:1.25rem"><a href="/forgot-password">Forgot password?</a></p>
   <p class="muted center">No account? <a href="/register">Register</a></p>
 </section>
 {% endblock %}

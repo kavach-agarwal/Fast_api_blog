@@ -1,21 +1,26 @@
 {% extends "layout.html" %}
 
 {% block content %}
-<section class="card profile-head">
+<section class="card profile-head" id="profile" data-user-id="{{ user.id }}">
   <img class="avatar avatar-lg" src="{{ user.image_path }}" alt="">
   <div>
     <h1>{{ user.username }}</h1>
     <p class="muted">Posts by this author</p>
+    <div class="profile-actions">
+      <button id="follow-btn" class="btn primary" type="button" hidden>Follow</button>
+      <a id="edit-profile-link" class="btn" href="/account" hidden>Edit profile</a>
+    </div>
   </div>
 </section>
 
 <section id="feed" data-endpoint="/api/users/{{ user.id }}/posts">
-  <div id="feed-list"></div>
-  <p id="feed-status" class="muted center"></p>
+  <div id="feed-list" class="feed-list"></div>
+  <p id="feed-status" class="feed-status muted center" role="status"></p>
   <div class="center"><button id="load-more" class="btn" type="button" hidden>Load more</button></div>
 </section>
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', path='js/profile.js') }}"></script>
 <script src="{{ url_for('static', path='js/feed.js') }}"></script>
 {% endblock %}

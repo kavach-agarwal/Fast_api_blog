@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }} | FastAPI Blog</title>
   <script>
-    // Saved theme paint se pehle lagao, taaki flash na ho
+    // Apply saved theme before first paint (no flash)
     (function () {
       try {
         var t = localStorage.getItem("blog_theme");
@@ -15,27 +15,29 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', path='css/style.css') }}">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to content</a>
+
   <header class="site-header">
     <div class="container nav-inner">
       <div class="nav-left">
         <a class="brand" href="/">FastAPI Blog</a>
-        <a class="nav-home" href="/">Home</a>
+        <a class="nav-link nav-home" href="/">Home</a>
       </div>
       <div class="nav-right">
-        <span id="nav-guest" class="nav-guest" hidden>
-          <a class="btn-nav" href="/login">Login</a>
+        <span class="nav-guest" data-auth="guest" hidden>
+          <a class="btn-nav" href="/login">Log in</a>
           <a class="btn-nav solid" href="/register">Register</a>
         </span>
-        <span id="nav-user" class="nav-user" hidden>
+        <span class="nav-user" data-auth="user" hidden>
           <a href="/account" class="nav-account">
             <img id="nav-avatar" class="avatar avatar-sm" src="/static/profile_pics/default.jpg" alt="">
             <span id="nav-name"></span>
           </a>
-          <button id="logout-btn" class="btn-nav" type="button">Logout</button>
+          <button id="logout-btn" class="btn-nav" type="button">Log out</button>
         </span>
         <select id="theme-select" class="theme-select" aria-label="Theme">
           <option value="auto">Auto</option>
@@ -47,38 +49,30 @@
   </header>
 
   <div class="container layout-grid">
-    <main>
+    <main id="main">
       {% block content %}{% endblock %}
     </main>
     <aside class="sidebar">
       <section class="card">
-        <h2>Our Sidebar</h2>
-        <p class="muted">You can put any information here you'd like.</p>
+        <h2>Explore</h2>
+        <p class="muted">Read the latest posts or manage your profile.</p>
         <ul class="side-list">
-          <li><a href="/">Latest Posts</a></li>
-          <li><a href="/account">My Account</a></li>
+          <li><a href="/">Latest posts</a></li>
+          <li data-auth="user" hidden><a href="/account">My account</a></li>
+          <li data-auth="guest" hidden><a href="/login">Log in</a></li>
+          <li data-auth="guest" hidden><a href="/register">Create an account</a></li>
         </ul>
       </section>
     </aside>
   </div>
 
-  <div id="toast" class="toast" role="status" hidden></div>
+  <footer class="site-footer">
+    <div class="container">FastAPI Blog</div>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="{{ url_for('static', path='js/common.js') }}"></script>
   {% block scripts %}{% endblock %}
-  <script>
-    (function () {
-      var select = document.getElementById("theme-select");
-      var saved = "auto";
-      try { saved = localStorage.getItem("blog_theme") || "auto"; } catch (e) {}
-      select.value = saved;
-      select.addEventListener("change", function () {
-        var value = select.value;
-        try { localStorage.setItem("blog_theme", value); } catch (e) {}
-        if (value === "auto") document.documentElement.removeAttribute("data-theme");
-        else document.documentElement.setAttribute("data-theme", value);
-      });
-    })();
-  </script>
 </body>
 </html>

@@ -1,135 +1,130 @@
 "use strict";
+/* Account page: picture, details, delete account */
+(() => {
+  const el = (id) => document.getElementById(id);
+  const avatar = el("acc-avatar");
+  const fileInput = el("picture-input");
+  const uploadBtn = el("upload-btn");
+  const removeBtn = el("remove-picture-btn");
+  const profileForm = el("profile-form");
+  const inUsername = el("input-username");
+  const inEmail = el("input-email");
+  const picErr = el("picture-error");
+  const profErr = el("profile-error");
+  const delErr = el("delete-error");
 
-(async function () {
-  await userReady;
-  if (!currentUser) {
-    window.location.replace("/login");
-    return;
+  let me = null;
+  let previewUrl = null;
+
+  function fill() {
+    setAvatar(avatar, me.image_path);
+    el("acc-username").textContent = me.username;
+    el("acc-email").textContent = me.email;
+    inUsername.value = me.username;
+    inEmail.value = me.email;
+    removeBtn.disabled = me.image_file === null; // null => no custom picture
+    App.user = me;
+    App.applyAuth(me); // refresh navbar avatar + name
   }
 
-  const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // keep in sync with max_upload_size_bytes
-  const errorBox = document.getElementById("account-error");
-  const avatar = document.getElementById("acc-avatar");
-  const usernameInput = document.getElementById("input-username");
-  const emailInput = document.getElementById("input-email");
+  (async () => {
+    const user = await App.ready;
+    if (!user) {
+      location.replace("/login?next=/account");
+      return;
+    }
+    me = user;
+    fill();
+  })();
 
-  function showError(message) {
-    errorBox.textContent = message;
-    errorBox.hidden = false;
-  }
-
-  function render() {
-    document.getElementById("acc-username").textContent = currentUser.username;
-    document.getElementById("acc-email").textContent = currentUser.email;
-    avatar.src = currentUser.image_path || DEFAULT_AVATAR;
-    usernameInput.value = currentUser.username;
-    emailInput.value = currentUser.email;
-    renderNav();
-  }
-
-  function setUser(user) {
-    currentUser = user;
-    render();
-  }
-
-  render();
-
-  // ---- profile details ----
-  document
-    .getElementById("profile-form")
-    .addEventListener("submit", async (event) => {
-      event.preventDefault();
-      errorBox.hidden = true;
-
-      const username = usernameInput.value.trim();
-      const email = emailInput.value.trim();
-      if (!username || !email)
-        return showError("Username and email are required.");
-
-      const button = event.target.querySelector("button[type=submit]");
-      button.disabled = true;
-      try {
-        const user = await api(`/api/users/${currentUser.id}`, {
-          method: "PATCH",
-          json: { username, email },
-          auth: true,
-        });
-        setUser(user);
-        showToast("Profile updated");
-      } catch (err) {
-        showError(err.message);
-      } finally {
-        button.disabled = false;
-      }
-    });
-
-  // ---- profile picture ----
-  const pictureInput = document.getElementById("picture-input");
-  const uploadBtn = document.getElementById("upload-btn");
-
-  uploadBtn.addEventListener("click", async () => {
-    errorBox.hidden = true;
-    const file = pictureInput.files[0];
-    if (!file) return showError("Choose an image first.");
-    if (file.size > MAX_UPLOAD_BYTES)
-      return showError("File too large. Maximum size is 5MB.");
-
-    const body = new FormData();
-    body.append("file", file); // field name must be "file"
-
-    uploadBtn.disabled = true;
-    try {
-      const user = await api(`/api/users/${currentUser.id}/picture`, {
-        method: "PATCH",
-        body,
-        auth: true,
-      });
-      setUser(user);
-      pictureInput.value = "";
-      showToast("Picture updated");
-    } catch (err) {
-      showError(err.message);
-    } finally {
-      uploadBtn.disabled = false;
+  // preview before upload
+  fileInput.addEventListener("change", () => {
+    setMsg(picErr, "");
+    const f = fileInput.files[0];
+    uploadBtn.disabled = !f;
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (f) {
+      previewUrl = URL.createObjectURL(f);
+      avatar.src = previewUrl;
+    } else if (me) {
+      setAvatar(avatar, me.image_path);
     }
   });
 
-  document
-    .getElementById("remove-picture-btn")
-    .addEventListener("click", async () => {
-      errorBox.hidden = true;
-      try {
-        const user = await api(`/api/users/${currentUser.id}/picture`, {
-          method: "DELETE",
-          auth: true,
-        });
-        setUser(user);
-        showToast("Picture removed");
-      } catch (err) {
-        showError(err.message);
-      }
-    });
+  uploadBtn.addEventListener("click", async () => {
+    const f = fileInput.files[0];
+    if (!f) return;
+    setMsg(picErr, "");
+    uploadBtn.disabled = true;
+    uploadBtn.textContent = "Uploading…";
+    try {
+      const form = new FormData();
+      form.append("file", f); // field name must match the endpoint's `file` parameter
+      me = await api(`/api/users/${me.id}/picture`, { method: "PATCH", form });
+      fileInput.value = "";
+      fill();
+      showToast("Profile picture updated.");
+    } catch (err) {
+      setMsg(picErr, err.message);
+      uploadBtn.disabled = false;
+    } finally {
+      uploadBtn.textContent = "Upload picture";
+    }
+  });
 
-  // ---- delete account ----
-  document
-    .getElementById("delete-account-btn")
-    .addEventListener("click", async () => {
-      errorBox.hidden = true;
-      if (
-        !confirm(
-          "Delete your account and all your posts? This cannot be undone.",
-        )
-      )
-        return;
-      try {
-        await api(`/api/users/${currentUser.id}`, {
-          method: "DELETE",
-          auth: true,
-        });
-        clearToken();
-        window.location.href = "/";
-      } catch (err) {
-        showError(err.message);
-      }
-    });
+  removeBtn.addEventListener("click", async () => {
+    setMsg(picErr, "");
+    removeBtn.disabled = true;
+    try {
+      me = await api(`/api/users/${me.id}/picture`, { method: "DELETE" });
+      fileInput.value = "";
+      uploadBtn.disabled = true;
+      fill();
+      showToast("Profile picture removed.");
+    } catch (err) {
+      setMsg(picErr, err.message);
+      removeBtn.disabled = false;
+    }
+  });
+
+  profileForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    setMsg(profErr, "");
+    const username = inUsername.value.trim();
+    const email = inEmail.value.trim();
+    if (!username || !email)
+      return setMsg(profErr, "Username and email can't be empty.");
+
+    const changes = {};
+    if (username !== me.username) changes.username = username;
+    if (email.toLowerCase() !== me.email.toLowerCase()) changes.email = email;
+    if (!Object.keys(changes).length) return showToast("Nothing to save.");
+
+    const btn = profileForm.querySelector("button[type=submit]");
+    btn.disabled = true;
+    try {
+      me = await api(`/api/users/${me.id}`, { method: "PATCH", json: changes });
+      fill();
+      showToast("Changes saved.");
+    } catch (err) {
+      setMsg(profErr, err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  el("delete-account-btn").addEventListener("click", async () => {
+    if (
+      !confirm("Delete your account and all your posts? This can't be undone.")
+    )
+      return;
+    setMsg(delErr, "");
+    try {
+      await api(`/api/users/${me.id}`, { method: "DELETE" });
+      App.clearToken();
+      location.href = "/";
+    } catch (err) {
+      setMsg(delErr, err.message);
+    }
+  });
 })();

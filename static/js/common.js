@@ -1,195 +1,205 @@
 "use strict";
+/* Shared helpers: api(), App (auth state), setMsg, showToast, formatDate, setAvatar */
+(() => {
+  const TOKEN_KEY = "access_token";
+  const DEFAULT_AVATAR = "/static/profile_pics/default.jpg";
 
-const TOKEN_KEY = "blog_token";
-const DEFAULT_AVATAR = "/static/profile_pics/default.jpg";
-
-let currentUser = null; // set once by the userReady promise below
-
-const getToken = () => localStorage.getItem(TOKEN_KEY);
-const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-const clearToken = () => localStorage.removeItem(TOKEN_KEY);
-
-class ApiError extends Error {
-  constructor(status, message) {
-    super(message);
-    this.status = status;
-  }
-}
-
-// FastAPI errors: {"detail": "text"} or {"detail": [{"msg": ...}, ...]} (422)
-function errorMessage(data, fallback) {
-  if (!data || !data.detail) return fallback;
-  if (typeof data.detail === "string") return data.detail;
-  if (Array.isArray(data.detail))
-    return data.detail.map((d) => d.msg).join(". ");
-  return fallback;
-}
-
-// One fetch wrapper for the whole frontend.
-// json -> JSON body, form -> urlencoded body (login), body -> raw (FormData upload)
-async function api(
-  path,
-  { method = "GET", json, form, body, auth = false } = {},
-) {
-  const headers = {};
-  let payload = body;
-
-  if (json !== undefined) {
-    headers["Content-Type"] = "application/json";
-    payload = JSON.stringify(json);
-  } else if (form) {
-    payload = new URLSearchParams(form); // browser sets the content-type itself
+  class ApiError extends Error {
+    constructor(message, status) {
+      super(message);
+      this.status = status;
+    }
   }
 
-  if (auth) {
-    const token = getToken();
-    if (!token) throw new ApiError(401, "Please log in first.");
-    headers.Authorization = `Bearer ${token}`;
+  const getToken = () => {
+    try {
+      return localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  };
+  const setToken = (t) => {
+    try {
+      localStorage.setItem(TOKEN_KEY, t);
+    } catch {}
+  };
+  const clearToken = () => {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+    } catch {}
+  };
+
+  // FastAPI `detail` is a string (HTTPException) or a list (validation errors)
+  function errorMessage(data, status) {
+    const d = data && data.detail;
+    if (typeof d === "string") return d;
+    if (Array.isArray(d)) {
+      return d
+        .map((e) => {
+          const field =
+            e.loc && e.loc.length > 1 ? `${e.loc[e.loc.length - 1]}: ` : "";
+          return field + String(e.msg).replace(/^Value error, /, "");
+        })
+        .join("\n");
+    }
+    return `Something went wrong (${status}). Try again.`;
   }
 
-  let res;
-  try {
-    res = await fetch(path, { method, headers, body: payload });
-  } catch {
-    throw new ApiError(0, "Network error. Check your connection.");
+  /**
+   * api(path, { method, json, form, auth })
+   *  json: object -> JSON body | form: FormData / URLSearchParams | auth: send Bearer token (default true)
+   *  returns parsed JSON, or null for 204. Throws ApiError(message, status).
+   */
+  async function api(path, { method = "GET", json, form, auth = true } = {}) {
+    const headers = {};
+    const opts = { method, headers };
+    const token = auth ? getToken() : null;
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(json);
+    } else if (form) {
+      opts.body = form; // browser sets the right Content-Type (+ boundary)
+    }
+
+    let res;
+    try {
+      res = await fetch(path, opts);
+    } catch {
+      throw new ApiError(
+        "Network error. Check your connection and try again.",
+        0,
+      );
+    }
+    if (res.status === 204) return null;
+
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {}
+
+    if (!res.ok) {
+      if (res.status === 401 && token) {
+        clearToken();
+        App.user = null;
+        throw new ApiError("Your session expired. Log in again.", 401);
+      }
+      throw new ApiError(errorMessage(data, res.status), res.status);
+    }
+    return data;
   }
 
-  if (res.status === 204) return null;
-
-  let data = null;
-  try {
-    data = await res.json();
-  } catch {
-    /* non-JSON error body */
+  function setMsg(el, text) {
+    if (!el) return;
+    if (text) {
+      el.textContent = text;
+      el.hidden = false;
+    } else {
+      el.textContent = "";
+      el.hidden = true;
+    }
   }
 
-  if (!res.ok) {
-    if (res.status === 401 && auth) clearToken(); // expired or invalid token
-    throw new ApiError(
-      res.status,
-      errorMessage(data, `Request failed (${res.status}).`),
-    );
+  let toastTimer;
+  function showToast(message, isError = false) {
+    const t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = message;
+    t.classList.toggle("error-toast", isError);
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      t.hidden = true;
+    }, 3500);
   }
-  return data;
-}
 
-// Small DOM helper. Text always goes through textContent/append, so user
-// content (titles, posts, usernames) can never inject HTML.
-function el(tag, attrs = {}, ...children) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (value == null) continue;
-    if (key === "text") node.textContent = value;
-    else if (key === "class") node.className = value;
-    else node.setAttribute(key, value);
+  // API datetimes are often naive UTC; without "Z" the browser would read them as local time
+  function formatDate(iso) {
+    if (!iso) return "";
+    const s = /([zZ]|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`;
+    const d = new Date(s);
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
   }
-  node.append(...children);
-  return node;
-}
 
-// The API returns naive UTC datetimes (SQLite drops the timezone), so add "Z"
-// before parsing or JS would treat them as local time.
-function parseDate(iso) {
-  const hasZone = /(Z|[+-]\d{2}:?\d{2})$/.test(iso);
-  return new Date(hasZone ? iso : iso + "Z");
-}
+  function setAvatar(img, url) {
+    if (!img) return;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = DEFAULT_AVATAR;
+    };
+    img.src = url || DEFAULT_AVATAR;
+  }
 
-function formatDate(iso) {
-  return parseDate(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
+  const App = { user: null, ready: null, getToken, setToken, clearToken };
+
+  function applyAuth(user) {
+    document.querySelectorAll('[data-auth="user"]').forEach((el) => {
+      el.hidden = !user;
+    });
+    document.querySelectorAll('[data-auth="guest"]').forEach((el) => {
+      el.hidden = !!user;
+    });
+    if (user) {
+      setAvatar(document.getElementById("nav-avatar"), user.image_path);
+      const name = document.getElementById("nav-name");
+      if (name) name.textContent = user.username;
+    }
+  }
+  App.applyAuth = applyAuth;
+
+  App.ready = (async () => {
+    if (!getToken()) {
+      applyAuth(null);
+      return null;
+    }
+    try {
+      App.user = await api("/api/users/me");
+    } catch {
+      App.user = null;
+    }
+    applyAuth(App.user);
+    return App.user;
+  })();
+
+  // logout
+  const logoutBtn = document.getElementById("logout-btn");
+  if (logoutBtn) {
+    logoutBtn.addEventListener("click", () => {
+      clearToken();
+      location.href = "/";
+    });
+  }
+
+  // theme (Auto / Light / Dark)
+  const themeSelect = document.getElementById("theme-select");
+  if (themeSelect) {
+    let saved = "auto";
+    try {
+      saved = localStorage.getItem("blog_theme") || "auto";
+    } catch {}
+    themeSelect.value = saved;
+    themeSelect.addEventListener("change", () => {
+      const v = themeSelect.value;
+      try {
+        localStorage.setItem("blog_theme", v);
+      } catch {}
+      if (v === "auto") document.documentElement.removeAttribute("data-theme");
+      else document.documentElement.setAttribute("data-theme", v);
+    });
+  }
+
+  Object.assign(window, {
+    api,
+    App,
+    ApiError,
+    setMsg,
+    showToast,
+    formatDate,
+    setAvatar,
   });
-}
-
-let toastTimer = null;
-function showToast(message, isError = false) {
-  const toast = document.getElementById("toast");
-  toast.textContent = message;
-  toast.classList.toggle("error-toast", isError);
-  toast.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => {
-    toast.hidden = true;
-  }, 3000);
-}
-
-function createPostCard(post) {
-  const author = post.author;
-  const excerpt =
-    post.content.length > 280 ? post.content.slice(0, 280) + "…" : post.content;
-
-  return el(
-    "article",
-    { class: "card post-card" },
-    el(
-      "a",
-      { href: `/users/${author.id}/posts` },
-      el("img", {
-        class: "avatar avatar-sm",
-        src: author.image_path || DEFAULT_AVATAR,
-        alt: "",
-      }),
-    ),
-    el(
-      "div",
-      { class: "post-body" },
-      el(
-        "div",
-        { class: "post-meta" },
-        el("a", {
-          class: "author",
-          href: `/users/${author.id}/posts`,
-          text: author.username,
-        }),
-        el("span", { class: "muted", text: "·" }),
-        el("time", {
-          class: "muted",
-          datetime: post.date_posted,
-          text: formatDate(post.date_posted),
-        }),
-      ),
-      el(
-        "h2",
-        { class: "post-title" },
-        el("a", { href: `/posts/${post.id}`, text: post.title }),
-      ),
-      el("p", { class: "post-excerpt", text: excerpt }),
-    ),
-  );
-}
-
-async function loadCurrentUser() {
-  if (!getToken()) return null;
-  try {
-    return await api("/api/users/me", { auth: true });
-  } catch {
-    return null;
-  }
-}
-
-function renderNav() {
-  const guest = document.getElementById("nav-guest");
-  const user = document.getElementById("nav-user");
-  if (currentUser) {
-    document.getElementById("nav-name").textContent = currentUser.username;
-    document.getElementById("nav-avatar").src =
-      currentUser.image_path || DEFAULT_AVATAR;
-    guest.hidden = true;
-    user.hidden = false;
-  } else {
-    guest.hidden = false;
-    user.hidden = true;
-  }
-}
-
-document.getElementById("logout-btn").addEventListener("click", () => {
-  clearToken();
-  window.location.href = "/";
-});
-
-// Page scripts do `await userReady` before using currentUser.
-const userReady = (async () => {
-  currentUser = await loadCurrentUser();
-  renderNav();
 })();

@@ -15,7 +15,10 @@ from database import get_db
 password_hash = PasswordHash.recommended()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/users/token")
-
+oauth2_scheme_optional = OAuth2PasswordBearer(
+    tokenUrl="api/users/token",
+    auto_error=False,
+)
 
 def hash_password(password: str) -> str:
     return password_hash.hash(password)
@@ -90,6 +93,28 @@ async def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+async def get_optional_user(
+    token: Annotated[str | None, Depends(oauth2_scheme_optional)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):  
+    user_id=None
+    if token:
+        user_id = verify_access_token(token)
+    if user_id is None:
+        return None
+    try:
+        user_id_int = int(user_id)
+    except (TypeError, ValueError):
+       return None
+
+    result = await db.execute(
+        select(models.User).where(models.User.id == user_id_int),
+    )
+    user = result.scalars().first()
+    if not user:
+       return None
+    return user
 
 
 CurrentUser = Annotated[models.User, Depends(get_current_user)]
+OptionalUser=Annotated[models.User|None, Depends(get_optional_user)]

@@ -2,20 +2,20 @@
 
 {% block content %}
 <section class="card narrow">
-  <h1>Register</h1>
+  <h1>Create account</h1>
   <form id="register-form" novalidate>
     <label for="username">Username</label>
     <input id="username" type="text" maxlength="50" autocomplete="username" required>
     <label for="email">Email</label>
     <input id="email" type="email" maxlength="120" autocomplete="email" required>
-    <label for="password">Password <span class="muted">(min 8 characters)</span></label>
+    <label for="password">Password <span class="hint">(min 8 characters)</span></label>
     <input id="password" type="password" autocomplete="new-password" required>
     <label for="confirm">Confirm password</label>
     <input id="confirm" type="password" autocomplete="new-password" required>
-    <p id="form-error" class="error" hidden></p>
-    <button class="btn primary block" type="submit">Create account</button>
+    <p id="form-error" class="form-error" hidden></p>
+    <button id="submit-btn" class="btn primary block" type="submit">Create account</button>
   </form>
-  <p class="muted center">Already registered? <a href="/login">Login</a></p>
+  <p class="muted center" style="margin-top:1.25rem">Already registered? <a href="/login">Log in</a></p>
 </section>
 {% endblock %}
 

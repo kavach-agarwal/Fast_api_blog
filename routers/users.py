@@ -1,28 +1,33 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, status , Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, status, Query
 from fastapi.security import OAuth2PasswordRequestForm
 from PIL import UnidentifiedImageError
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from starlette.concurrency import run_in_threadpool
-
+from sqlalchemy.exc import IntegrityError, MultipleResultsFound, SQLAlchemyError
 import models
 from auth import (
     CurrentUser,
     create_access_token,
     hash_password,
     verify_password,
+    OptionalUser
 )
 from config import settings
 from database import get_db
-from image_utils import delete_profile_image, process_profile_image, upload_profile_image,_delete_from_s3
-from schemas import PostResponse, Token, UserCreate, UserPrivate, UserPublic, UserUpdate,PaginatedPostsResponse,CursorParams
+from image_utils import delete_profile_image, process_profile_image, upload_profile_image, _delete_from_s3
+from schemas import PostResponse, Token, UserCreate, UserPrivate, UserPublic, UserUpdate, PaginatedPostsResponse, CursorParams
 from botocore.exceptions import ClientError
 
 router = APIRouter()
+
+
+class UserProfile(UserPublic):
+    is_following: bool | None = None  # None = viewer logged in nahi hai
 
 
 @router.post(
@@ -101,16 +106,79 @@ async def get_current_user(current_user: CurrentUser):
     return current_user
 
 
-@router.get("/{user_id}", response_model=UserPublic)
-async def get_user(user_id: int, db: Annotated[AsyncSession, Depends(get_db)]):
+@router.post("/follow/{to_follow_id}", status_code=status.HTTP_200_OK)
+async def follow_user(
+    to_follow_id: int,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    if to_follow_id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="You cannot follow yourself",
+        )
+
+    target = await db.get(models.User, to_follow_id)
+    if not target:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found",
+        )
+
+    existing_follow = await db.get(models.Follow, (current_user.id, to_follow_id))
+    if existing_follow:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Already following this user",
+        )
+
+    db.add(
+        models.Follow(
+            follower_id=current_user.id,
+            followed_id=to_follow_id,
+        ),
+    )
+    try:
+        await db.commit()
+    except IntegrityError:
+        # two requests raced: the other one inserted first
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Already following this user",
+        )
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database error",
+        )
+    return {
+        "message":"Followed sucessfully"
+    }
+
+
+@router.get("/{user_id}", response_model=UserProfile)
+async def get_user(
+    user_id: int,
+    viewer: OptionalUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
     result = await db.execute(select(models.User).where(models.User.id == user_id))
     user = result.scalars().first()
-    if user:
-        return user
-    raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found")
 
-from datetime import datetime, date, time, timedelta
-from sqlalchemy import and_, or_
+    is_following = None
+    if viewer is not None:
+        follow = await db.get(models.Follow, (viewer.id, user_id))
+        is_following = follow is not None
+
+    return UserProfile(
+        **UserPublic.model_validate(user).model_dump(),
+        is_following=is_following,
+    )
+
 
 @router.get("/{user_id}/posts", response_model=PaginatedPostsResponse)
 async def get_user_posts(
@@ -295,20 +363,19 @@ async def upload_profile_picture(
         )
 
     try:
-       processed_bytes, new_filename = await run_in_threadpool(process_profile_image, content)
+        processed_bytes, new_filename = await run_in_threadpool(process_profile_image, content)
     except UnidentifiedImageError as err:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid image file. Please upload a valid image (JPEG, PNG, GIF, WebP).",
         ) from err
     try:
-
         await upload_profile_image(processed_bytes, new_filename)
     except ClientError as err:
         raise HTTPException(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail="Failed to upload image. Please try again.",
-    ) from err
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to upload image. Please try again.",
+        ) from err
     old_filename = current_user.image_file
 
     current_user.image_file = new_filename
@@ -348,3 +415,33 @@ async def delete_user_picture(
     await delete_profile_image(old_filename)
 
     return current_user
+
+@router.delete("/follow/{to_follow_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unfollow_user(
+    to_follow_id: int,
+    current_user: CurrentUser,
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    try:
+        result = await db.execute(
+            select(models.Follow)
+            .where(
+                models.Follow.follower_id == current_user.id,
+                models.Follow.followed_id == to_follow_id,
+            )
+            .with_for_update(),
+        )
+        follow = result.scalar_one_or_none()
+
+        if follow:
+            await db.delete(follow)
+            await db.commit()
+        else:
+            # nothing to delete, release the lock
+            await db.rollback()
+    except SQLAlchemyError:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Database error",
+        )

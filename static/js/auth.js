@@ -1,80 +1,84 @@
 "use strict";
-
-// Used by login.html and register.html
-(async function () {
+/* Login + register pages */
+(() => {
   const loginForm = document.getElementById("login-form");
   const registerForm = document.getElementById("register-form");
-  const errorBox = document.getElementById("form-error");
+  const errorEl = document.getElementById("form-error");
+  const submitBtn = document.getElementById("submit-btn");
+  const params = new URLSearchParams(location.search);
 
-  function showError(message) {
-    errorBox.textContent = message;
-    errorBox.hidden = false;
+  // only allow same-site relative redirects (blocks open-redirect via ?next=//evil.com)
+  function nextUrl() {
+    const n = params.get("next");
+    return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
   }
 
-  await userReady;
-  if (currentUser) {
-    window.location.replace("/"); // already logged in
-    return;
+  // already logged in -> nothing to do here
+  App.ready.then((u) => {
+    if (u) location.replace("/");
+  });
+
+  function busy(on, label) {
+    submitBtn.disabled = on;
+    submitBtn.textContent = label;
   }
 
   if (loginForm) {
-    if (new URLSearchParams(window.location.search).has("registered")) {
+    if (params.get("registered"))
       document.getElementById("form-notice").hidden = false;
-    }
 
-    loginForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      errorBox.hidden = true;
-
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setMsg(errorEl, "");
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
       if (!email || !password)
-        return showError("Enter your email and password.");
+        return setMsg(errorEl, "Enter your email and password.");
 
-      const button = loginForm.querySelector("button[type=submit]");
-      button.disabled = true;
+      busy(true, "Logging in…");
       try {
-        // OAuth2PasswordRequestForm: the "username" field carries the email
+        // OAuth2PasswordRequestForm expects form-encoded `username` (= email here) + `password`
         const data = await api("/api/users/token", {
           method: "POST",
-          form: { username: email, password },
+          form: new URLSearchParams({ username: email, password }),
+          auth: false,
         });
-        setToken(data.access_token);
-        window.location.href = "/";
+        App.setToken(data.access_token);
+        location.href = nextUrl();
       } catch (err) {
-        showError(err.message);
-        button.disabled = false;
+        setMsg(errorEl, err.message);
+        busy(false, "Log in");
       }
     });
   }
 
   if (registerForm) {
-    registerForm.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      errorBox.hidden = true;
-
+    registerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      setMsg(errorEl, "");
       const username = document.getElementById("username").value.trim();
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
       const confirm = document.getElementById("confirm").value;
 
-      if (!username || !email)
-        return showError("Username and email are required.");
+      if (!username || !email || !password)
+        return setMsg(errorEl, "Fill in all fields.");
       if (password.length < 8)
-        return showError("Password must be at least 8 characters.");
-      if (password !== confirm) return showError("Passwords do not match.");
+        return setMsg(errorEl, "Password must be at least 8 characters.");
+      if (password !== confirm)
+        return setMsg(errorEl, "Passwords do not match.");
 
-      const button = registerForm.querySelector("button[type=submit]");
-      button.disabled = true;
+      busy(true, "Creating account…");
       try {
         await api("/api/users", {
           method: "POST",
           json: { username, email, password },
+          auth: false,
         });
-        window.location.href = "/login?registered=1";
+        location.href = "/login?registered=1";
       } catch (err) {
-        showError(err.message);
-        button.disabled = false;
+        setMsg(errorEl, err.message);
+        busy(false, "Create account");
       }
     });
   }
